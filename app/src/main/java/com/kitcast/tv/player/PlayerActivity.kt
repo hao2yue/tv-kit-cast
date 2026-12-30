@@ -51,7 +51,7 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
         private const val PROGRESS_INTERVAL_MS = 500L
         private const val SEEK_STEP_MS = 15_000L
         private const val AUTO_NEXT_WAIT_SEC = 6
-        private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 4.4.4; SHARP) AppleWebKit/537.36 KitCast/1.0"
+        private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 4.4.4; Android TV) AppleWebKit/537.36 KitCast/1.0"
     }
 
     private lateinit var exoPlayerView: PlayerView

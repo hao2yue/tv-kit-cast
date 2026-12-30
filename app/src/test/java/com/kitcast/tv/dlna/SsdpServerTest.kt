@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SsdpServerTest {
-    private val udn = "uuid:test-sharp-tv-001"
+    private val udn = "uuid:test-android-tv-001"
 
     @Test
     fun matchSearchTargetsSupportsAllAndSpecificTypes() {

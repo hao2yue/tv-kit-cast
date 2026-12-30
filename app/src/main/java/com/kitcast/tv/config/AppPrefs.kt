@@ -43,13 +43,8 @@ object AppPrefs {
     }
 
     fun defaultDeviceName(): String {
-        val mfr = (Build.MANUFACTURER ?: "").lowercase()
         val model = (Build.MODEL ?: "").trim()
-        return when {
-            mfr.contains("sharp") || model.lowercase().contains("sharp") -> "夏普电视 (KitCast)"
-            model.isNotEmpty() -> "$model (KitCast)"
-            else -> "安卓电视 (KitCast)"
-        }
+        return if (model.isNotEmpty()) "$model (KitCast)" else "安卓电视 (KitCast)"
     }
 
     var deviceName: String

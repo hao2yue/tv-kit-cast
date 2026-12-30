@@ -9,10 +9,10 @@ class UpnpXmlTest {
     fun buildDeviceDescriptionContainsRequiredServicesAndEscapesName() {
         val xml = UpnpXml.buildDeviceDescription(
             udn = "uuid:1234-5678",
-            friendlyName = "夏普电视 <KitCast & Home>",
+            friendlyName = "客厅电视 <KitCast & Home>",
             baseUrl = "http://192.168.1.50:49152"
         )
-        assertTrue(xml.contains("<friendlyName>夏普电视 &lt;KitCast &amp; Home&gt;</friendlyName>"))
+        assertTrue(xml.contains("<friendlyName>客厅电视 &lt;KitCast &amp; Home&gt;</friendlyName>"))
         assertTrue(xml.contains("<UDN>uuid:1234-5678</UDN>"))
         assertTrue(xml.contains(UpnpXml.DEVICE_TYPE))
         assertTrue(xml.contains(UpnpXml.AV_TRANSPORT_TYPE))

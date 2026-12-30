@@ -107,7 +107,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="夏普电视 (KitCast)"
+                android:text="安卓电视 (KitCast)"
                 android:textColor="@color/kc_text_primary"
                 android:textSize="34sp"
                 android:textStyle="bold" />

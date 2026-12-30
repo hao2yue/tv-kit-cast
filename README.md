@@ -1,4 +1,4 @@
-# KitCast 轻享投屏（Android 4.4 / 老夏普电视专用）
+# KitCast 轻享投屏（Android 4.4+ 老电视通用）
 
 专为 **Android 4.4 (API 19 / KitKat)** 老电视打造的轻量、无广告、免登录、纯 Kotlin DLNA 投屏接收端。
 
@@ -133,7 +133,7 @@ echo "no" | & "$sdk\cmdline-tools\latest\bin\avdmanager.bat" create avd -n "tv_a
 - HTTPS MP4 与 HTTPS HLS (`.m3u8`) 在 TLS 1.2 下正常握手与播放
 - 播完锁定 `STOPPED` + 6 秒过渡窗口续播，以及 `SetNextAVTransportURI` 预加载自动切集
 
-## 老夏普电视 U 盘安装步骤
+## 安卓电视 U 盘安装步骤
 
 1. 将 `app-release.apk` 复制到 **FAT32 格式** U 盘根目录。
 2. 在电视设置 → 安全/隐私中开启 **「允许安装未知来源应用」**。
@@ -144,9 +144,9 @@ echo "no" | & "$sdk\cmdline-tools\latest\bin\avdmanager.bat" create avd -n "tv_a
 ## 使用与遥控器操作
 
 - **手机端（B站 / 爱奇艺 / 优酷 / 腾讯视频 / Emby / 本地视频）**：
-  确保手机与电视处于同一局域网（非访客 Wi-Fi），点击 **TV 投屏**，选择 **「夏普电视 (KitCast)」**。
+  确保手机与电视处于同一局域网（非访客 Wi-Fi），点击 **TV 投屏**，选择电视上显示的投屏名称（如 **「客厅电视 (KitCast)」**）。
 - **Windows 桌面投屏**：
-  电脑运行 [`dlna-screen-cast`](https://github.com/liyafe1997/dlna-screen-cast)，在设备列表选择 **「夏普电视 (KitCast)」**。
+  电脑运行 [`dlna-screen-cast`](https://github.com/liyafe1997/dlna-screen-cast)，在设备列表选择电视上显示的投屏名称（如 **「客厅电视 (KitCast)」**）。
 - **播放时遥控器按键**：
   - `OK` / `确认`：播放 / 暂停
   - `左` / `右`：快退 / 快进 15 秒

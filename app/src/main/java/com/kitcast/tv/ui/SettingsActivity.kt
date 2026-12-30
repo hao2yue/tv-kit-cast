@@ -68,10 +68,10 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun showNameDialog() {
         val presets = arrayOf(
-            "夏普电视 (KitCast)",
             "客厅电视 (KitCast)",
             "卧室电视 (KitCast)",
             "书房电视 (KitCast)",
+            "安卓电视 (KitCast)",
             "自定义输入..."
         )
         AlertDialog.Builder(this)

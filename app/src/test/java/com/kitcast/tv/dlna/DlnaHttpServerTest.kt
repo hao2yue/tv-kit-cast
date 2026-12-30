@@ -20,7 +20,7 @@ class DlnaHttpServerTest {
         var playCalls = 0
         var stopCalls = 0
 
-        override fun getDeviceName(): String = "测试夏普电视"
+        override fun getDeviceName(): String = "测试安卓电视"
         override fun getUdn(): String = "uuid:unit-test-1"
         override fun getSnapshot(): TransportSnapshot = currentSnapshot
         override fun onSetAvTransportUri(uri: String, metadata: String) {
@@ -97,7 +97,7 @@ class DlnaHttpServerTest {
     fun servesDeviceDescriptionXml() {
         val (hdr, body) = rawHttp("GET /device.xml HTTP/1.1\r\nHost: 127.0.0.1:$port\r\n\r\n")
         assertTrue(hdr.startsWith("HTTP/1.1 200 OK"))
-        assertTrue(body.contains("<friendlyName>测试夏普电视</friendlyName>"))
+        assertTrue(body.contains("<friendlyName>测试安卓电视</friendlyName>"))
         assertTrue(body.contains("<UDN>uuid:unit-test-1</UDN>"))
     }
 
