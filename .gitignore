@@ -1,0 +1,22 @@
+# Gradle & Android
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+Thumbs.db
+captures/
+.externalNativeBuild
+.cxx/
+
+# Signing keys (keep keystore local)
+keystore/*.jks
+keystore/*.keystore
+*.jks
+*.keystore
+
+# Temp
+*.tmp
+*.log

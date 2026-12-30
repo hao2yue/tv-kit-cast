@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.KitCast" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/kc_bg</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="colorPrimary">@color/kc_accent</item>
+        <item name="colorPrimaryDark">@color/kc_bg</item>
+        <item name="colorAccent">@color/kc_accent</item>
+    </style>
+
+    <style name="Theme.KitCast.Player" parent="Theme.KitCast">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>

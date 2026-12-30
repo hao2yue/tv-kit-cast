@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kc_bg">#FF0F141A</color>
+    <color name="kc_surface">#FF18212B</color>
+    <color name="kc_surface_focused">#FF1E2D3D</color>
+    <color name="kc_border">#FF253342</color>
+    <color name="kc_accent">#FF38BDF8</color>
+    <color name="kc_accent_dim">#FF0E7490</color>
+    <color name="kc_green">#FF22C55E</color>
+    <color name="kc_amber">#FFF59E0B</color>
+    <color name="kc_red">#FFEF4444</color>
+    <color name="kc_text_primary">#FFF8FAFC</color>
+    <color name="kc_text_secondary">#FF94A3B8</color>
+    <color name="kc_overlay">#CC090D12</color>
+</resources>

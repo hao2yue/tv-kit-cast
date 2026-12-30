@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/kc_bg"
+    android:orientation="vertical"
+    android:paddingLeft="32dp"
+    android:paddingTop="24dp"
+    android:paddingRight="32dp"
+    android:paddingBottom="20dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="状态诊断与实时日志"
+        android:textColor="@color/kc_text_primary"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnDiagRefresh"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_marginRight="10dp"
+            android:background="@drawable/tv_button_selector"
+            android:paddingLeft="18dp"
+            android:paddingRight="18dp"
+            android:text="刷新状态"
+            android:textAllCaps="false"
+            android:textColor="@color/tv_button_text_color"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnDiagReannounce"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_marginRight="10dp"
+            android:background="@drawable/tv_button_selector"
+            android:paddingLeft="18dp"
+            android:paddingRight="18dp"
+            android:text="重新广播 SSDP"
+            android:textAllCaps="false"
+            android:textColor="@color/tv_button_text_color"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnDiagExport"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_marginRight="10dp"
+            android:background="@drawable/tv_button_selector"
+            android:paddingLeft="18dp"
+            android:paddingRight="18dp"
+            android:text="导出日志到存储"
+            android:textAllCaps="false"
+            android:textColor="@color/tv_button_text_color"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnDiagClear"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_marginRight="10dp"
+            android:background="@drawable/tv_button_selector"
+            android:paddingLeft="18dp"
+            android:paddingRight="18dp"
+            android:text="清空日志"
+            android:textAllCaps="false"
+            android:textColor="@color/tv_button_text_color"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnDiagBack"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:background="@drawable/tv_button_selector"
+            android:paddingLeft="18dp"
+            android:paddingRight="18dp"
+            android:text="返回"
+            android:textAllCaps="false"
+            android:textColor="@color/tv_button_text_color"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="14dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <ScrollView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginRight="12dp"
+            android:layout_weight="1"
+            android:background="@drawable/tv_panel_bg"
+            android:focusable="true"
+            android:padding="14dp">
+
+            <TextView
+                android:id="@+id/summaryText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:lineSpacingExtra="2dp"
+                android:textColor="@color/kc_text_primary"
+                android:textSize="12sp" />
+        </ScrollView>
+
+        <ScrollView
+            android:id="@+id/logScrollView"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.15"
+            android:background="@drawable/tv_panel_bg"
+            android:focusable="true"
+            android:padding="14dp">
+
+            <TextView
+                android:id="@+id/logText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:lineSpacingExtra="2dp"
+                android:textColor="@color/kc_text_secondary"
+                android:textSize="11sp" />
+        </ScrollView>
+    </LinearLayout>
+
+</LinearLayout>
