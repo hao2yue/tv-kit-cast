@@ -26,9 +26,9 @@ android {
         create("release") {
             if (releaseKeystore.exists()) {
                 storeFile = releaseKeystore
-                storePassword = System.getenv("KITCAST_STORE_PASSWORD") ?: "kitcast123"
-                keyAlias = System.getenv("KITCAST_KEY_ALIAS") ?: "kitcast"
-                keyPassword = System.getenv("KITCAST_KEY_PASSWORD") ?: "kitcast123"
+                storePassword = System.getenv("KITCAST_STORE_PASSWORD").takeIf { !it.isNullOrBlank() } ?: "kitcast123"
+                keyAlias = System.getenv("KITCAST_KEY_ALIAS").takeIf { !it.isNullOrBlank() } ?: "kitcast"
+                keyPassword = System.getenv("KITCAST_KEY_PASSWORD").takeIf { !it.isNullOrBlank() } ?: "kitcast123"
             } else {
                 initWith(getByName("debug"))
             }

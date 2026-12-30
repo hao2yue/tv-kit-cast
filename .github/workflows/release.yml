@@ -33,12 +33,19 @@ jobs:
         env:
           KITCAST_KEYSTORE_BASE64: ${{ secrets.KITCAST_KEYSTORE_BASE64 }}
         run: |
+          mkdir -p keystore
           if [ -n "$KITCAST_KEYSTORE_BASE64" ]; then
-            mkdir -p keystore
             echo "$KITCAST_KEYSTORE_BASE64" | base64 -d > keystore/kitcast.jks
             echo "Restored release keystore."
           else
-            echo "KITCAST_KEYSTORE_BASE64 not set; falling back to debug signing (V1+V2 enabled)."
+            keytool -genkeypair -noprompt \
+              -keystore keystore/kitcast.jks \
+              -storepass kitcast123 \
+              -alias kitcast \
+              -keypass kitcast123 \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=KitCast, OU=TV, O=KitCast, L=Shanghai, S=SH, C=CN"
+            echo "Generated temporary signing keystore for CI release (V1+V2 enabled)."
           fi
 
       - name: Run unit tests and build release APK
