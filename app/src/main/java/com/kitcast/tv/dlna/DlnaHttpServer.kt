@@ -2,10 +2,11 @@ package com.kitcast.tv.dlna
 
 import com.kitcast.tv.diag.DiagLog
 import java.io.BufferedInputStream
+import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.io.InputStreamReader
 import java.io.OutputStream
-import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -16,6 +17,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import javax.net.ssl.SSLSocketFactory
 
 interface DlnaActionHandler {
     fun getDeviceName(): String
@@ -133,28 +135,57 @@ class DlnaHttpServer(private val handler: DlnaActionHandler) {
     }
 
     private fun sendGenaNotify(sub: Subscription, payloadXml: String) {
-        var conn: HttpURLConnection? = null
+        // Use raw Socket instead of HttpURLConnection because Java/Android HttpURLConnection
+        // rejects the UPnP "NOTIFY" HTTP method with ProtocolException.
+        var socket: Socket? = null
         try {
             val url = URL(sub.callbackUrl)
-            conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "NOTIFY"
-                connectTimeout = 2500
-                readTimeout = 2500
-                doOutput = true
-                setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"")
-                setRequestProperty("NT", "upnp:event")
-                setRequestProperty("NTS", "upnp:propchange")
-                setRequestProperty("SID", sub.sid)
-                setRequestProperty("SEQ", sub.seq.getAndIncrement().toString())
-            }
+            val isHttps = url.protocol.equals("https", ignoreCase = true)
+            val host = url.host
+            if (host.isNullOrBlank()) return
+            val port = if (url.port > 0) url.port else if (isHttps) 443 else 80
+            val path = url.file.ifEmpty { "/" }
             val bytes = payloadXml.toByteArray(Charsets.UTF_8)
-            conn.setFixedLengthStreamingMode(bytes.size)
-            conn.outputStream.use { it.write(bytes) }
-            conn.responseCode
+            val seq = sub.seq.getAndIncrement()
+
+            val rawSocket = Socket()
+            rawSocket.connect(InetSocketAddress(host, port), 2500)
+            rawSocket.soTimeout = 2500
+            val activeSocket = if (isHttps) {
+                (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(rawSocket, host, port, true).also {
+                    it.soTimeout = 2500
+                }
+            } else {
+                rawSocket
+            }
+            socket = activeSocket
+
+            val hostHeader = if ((isHttps && port == 443) || (!isHttps && port == 80)) host else "$host:$port"
+            val reqHeaders = buildString {
+                append("NOTIFY $path HTTP/1.1\r\n")
+                append("HOST: $hostHeader\r\n")
+                append("CONTENT-TYPE: text/xml; charset=\"utf-8\"\r\n")
+                append("CONTENT-LENGTH: ${bytes.size}\r\n")
+                append("NT: upnp:event\r\n")
+                append("NTS: upnp:propchange\r\n")
+                append("SID: ${sub.sid}\r\n")
+                append("SEQ: $seq\r\n")
+                append("CONNECTION: close\r\n")
+                append("\r\n")
+            }
+            val out = activeSocket.getOutputStream()
+            out.write(reqHeaders.toByteArray(Charsets.UTF_8))
+            out.write(bytes)
+            out.flush()
+
+            val statusLine = BufferedReader(InputStreamReader(activeSocket.getInputStream(), Charsets.UTF_8)).readLine() ?: ""
+            if (statusLine.contains(" 412 ")) {
+                subscriptions.remove(sub.sid)
+            }
         } catch (_: Throwable) {
             // Best-effort event delivery; ignore offline controllers
         } finally {
-            try { conn?.disconnect() } catch (_: Throwable) {}
+            try { socket?.close() } catch (_: Throwable) {}
         }
     }
 
@@ -534,8 +565,13 @@ class DlnaHttpServer(private val handler: DlnaActionHandler) {
 
     private fun extractTagValue(xml: String, tagName: String): String {
         val regex = Regex("<(?:[a-zA-Z0-9_]+:)?$tagName(?:\\s[^>]*)?>(.*?)</(?:[a-zA-Z0-9_]+:)?$tagName>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-        val raw = regex.find(xml)?.groupValues?.get(1) ?: return ""
-        return UpnpXml.xmlUnescape(raw).trim()
+        val raw = regex.find(xml)?.groupValues?.get(1)?.trim() ?: return ""
+        val unwrapped = if (raw.startsWith("<![CDATA[") && raw.endsWith("]]>")) {
+            raw.removePrefix("<![CDATA[").removeSuffix("]]>")
+        } else {
+            UpnpXml.xmlUnescape(raw)
+        }
+        return unwrapped.trim()
     }
 
     private fun writeResponse(

@@ -5,6 +5,8 @@ import com.kitcast.tv.diag.DiagLog
 import okhttp3.ConnectionSpec
 import okhttp3.OkHttpClient
 import okhttp3.TlsVersion
+import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.bouncycastle.jsse.provider.BouncyCastleJsseProvider
 import java.net.InetAddress
 import java.net.Socket
 import java.security.KeyStore
@@ -62,7 +64,7 @@ class Tls12SocketFactory(private val delegate: SSLSocketFactory) : SSLSocketFact
     private fun enableTls12(socket: Socket): Socket {
         if (socket is SSLSocket) {
             val supported = socket.supportedProtocols?.toSet() ?: return socket
-            val desired = listOf("TLSv1.2", "TLSv1.1", "TLSv1").filter { supported.contains(it) }
+            val desired = listOf("TLSv1.3", "TLSv1.2", "TLSv1.1", "TLSv1").filter { supported.contains(it) }
             if (desired.isNotEmpty()) {
                 socket.enabledProtocols = desired.toTypedArray()
             }
@@ -72,6 +74,29 @@ class Tls12SocketFactory(private val delegate: SSLSocketFactory) : SSLSocketFact
 }
 
 object Tls12Compat {
+    private val bcJsseProvider: BouncyCastleJsseProvider? by lazy {
+        try {
+            BouncyCastleJsseProvider(BouncyCastleProvider())
+        } catch (t: Throwable) {
+            DiagLog.w("TLS", "初始化 BouncyCastleJsseProvider 失败: ${t.message}")
+            null
+        }
+    }
+
+    private fun createSslContext(): SSLContext {
+        if (Build.VERSION.SDK_INT < 24) {
+            val provider = bcJsseProvider
+            if (provider != null) {
+                try {
+                    return SSLContext.getInstance("TLS", provider)
+                } catch (t: Throwable) {
+                    DiagLog.w("TLS", "BouncyCastle TLS Context 创建失败，回退系统 SSLContext: ${t.message}")
+                }
+            }
+        }
+        return SSLContext.getInstance("TLS")
+    }
+
     fun buildOkHttpClient(httpsCompatMode: Boolean): OkHttpClient {
         val builder = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
@@ -83,7 +108,7 @@ object Tls12Compat {
 
         val specs = mutableListOf<ConnectionSpec>()
         val modern = ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS)
-            .tlsVersions(TlsVersion.TLS_1_2, TlsVersion.TLS_1_1, TlsVersion.TLS_1_0)
+            .tlsVersions(TlsVersion.TLS_1_3, TlsVersion.TLS_1_2, TlsVersion.TLS_1_1, TlsVersion.TLS_1_0)
             .allEnabledCipherSuites()
             .build()
         specs.add(modern)
@@ -92,28 +117,31 @@ object Tls12Compat {
         builder.connectionSpecs(specs)
 
         try {
+            val usingBc = Build.VERSION.SDK_INT < 24 && bcJsseProvider != null
             if (httpsCompatMode) {
                 val trustAll = object : X509TrustManager {
                     override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
                     override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
                     override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
                 }
-                val ctx = SSLContext.getInstance("TLS")
+                val ctx = createSslContext()
                 ctx.init(null, arrayOf<TrustManager>(trustAll), SecureRandom())
                 builder.sslSocketFactory(Tls12SocketFactory(ctx.socketFactory), trustAll)
                 builder.hostnameVerifier(HostnameVerifier { _, _ -> true })
-                DiagLog.i("TLS", "已启用 TLS 1.2 + HTTPS 兼容信任策略 (API ${Build.VERSION.SDK_INT})")
-            } else if (Build.VERSION.SDK_INT < 22) {
+                val engineTag = if (usingBc) "BouncyCastle TLS 1.2/1.3" else "系统 TLS"
+                DiagLog.i("TLS", "已启用 $engineTag + HTTPS 兼容信任策略 (API ${Build.VERSION.SDK_INT})")
+            } else if (Build.VERSION.SDK_INT < 24) {
                 val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
                 tmf.init(null as KeyStore?)
                 val trustManager = tmf.trustManagers.filterIsInstance<X509TrustManager>().first()
-                val ctx = SSLContext.getInstance("TLS")
+                val ctx = createSslContext()
                 ctx.init(null, arrayOf<TrustManager>(trustManager), null)
                 builder.sslSocketFactory(Tls12SocketFactory(ctx.socketFactory), trustManager)
-                DiagLog.i("TLS", "已启用 TLS 1.2 (系统默认证书库)")
+                val engineTag = if (usingBc) "BouncyCastle TLS 1.2/1.3" else "系统 TLS 1.2"
+                DiagLog.i("TLS", "已启用 $engineTag (系统默认证书库)")
             }
         } catch (t: Throwable) {
-            DiagLog.w("TLS", "TLS 1.2 适配初始化异常: ${t.message}")
+            DiagLog.w("TLS", "TLS 1.2/1.3 适配初始化异常: ${t.message}")
         }
         return builder.build()
     }

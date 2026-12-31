@@ -7,7 +7,11 @@ import org.junit.Before
 import org.junit.Test
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 class DlnaHttpServerTest {
     private class FakeHandler : DlnaActionHandler {
@@ -161,5 +165,77 @@ class DlnaHttpServerTest {
                 "SID: $sid\r\n\r\n"
         )
         assertTrue(unsubHdr.startsWith("HTTP/1.1 200 OK"))
+    }
+
+    @Test
+    fun deliversGenaNotifyOverRawSocket() {
+        val received = AtomicReference<String>("")
+        val latch = CountDownLatch(1)
+        val callbackServer = ServerSocket(0)
+        val cbPort = callbackServer.localPort
+        val listenerThread = Thread {
+            try {
+                callbackServer.soTimeout = 5000
+                callbackServer.accept().use { client ->
+                    client.soTimeout = 3000
+                    val reader = BufferedReader(InputStreamReader(client.getInputStream(), Charsets.UTF_8))
+                    val sb = StringBuilder()
+                    var contentLength = 0
+                    var line: String?
+                    while (reader.readLine().also { line = it } != null) {
+                        if (line.isNullOrEmpty()) break
+                        sb.append(line).append("\n")
+                        if (line!!.lowercase().startsWith("content-length:")) {
+                            contentLength = line!!.substringAfter(":").trim().toIntOrNull() ?: 0
+                        }
+                    }
+                    if (contentLength > 0) {
+                        val buf = CharArray(contentLength)
+                        var read = 0
+                        while (read < contentLength) {
+                            val n = reader.read(buf, read, contentLength - read)
+                            if (n == -1) break
+                            read += n
+                        }
+                        sb.append("\n").append(buf, 0, read)
+                    }
+                    received.set(sb.toString())
+                    client.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".toByteArray(Charsets.UTF_8))
+                    client.getOutputStream().flush()
+                    latch.countDown()
+                }
+            } catch (_: Throwable) {
+            } finally {
+                try { callbackServer.close() } catch (_: Throwable) {}
+            }
+        }.apply { isDaemon = true; start() }
+
+        val (hdr, _) = rawHttp(
+            "SUBSCRIBE /AVTransport/event HTTP/1.1\r\n" +
+                "Host: 127.0.0.1:$port\r\n" +
+                "CALLBACK: <http://127.0.0.1:$cbPort/notify>\r\n" +
+                "NT: upnp:event\r\n" +
+                "TIMEOUT: Second-1800\r\n\r\n"
+        )
+        assertTrue(hdr.startsWith("HTTP/1.1 200 OK"))
+        assertTrue("Expected GENA NOTIFY delivery", latch.await(4, TimeUnit.SECONDS))
+        listenerThread.join(1000)
+
+        val payload = received.get()
+        assertTrue("Expected NOTIFY method, got: $payload", payload.startsWith("NOTIFY /notify HTTP/1.1"))
+        assertTrue("Expected upnp:event header", payload.contains("NT: upnp:event"))
+        assertTrue("Expected TransportState in LastChange", payload.contains("TransportState"))
+    }
+
+    @Test
+    fun unwrapsCdataInSetAvTransportUri() {
+        val res = soapPost(
+            "/AVTransport/control",
+            UpnpXml.AV_TRANSPORT_TYPE,
+            "SetAVTransportURI",
+            "<InstanceID>0</InstanceID><CurrentURI><![CDATA[http://192.168.1.5:8080/play?a=1&b=2]]></CurrentURI><CurrentURIMetaData></CurrentURIMetaData>"
+        )
+        assertTrue(res.first.startsWith("HTTP/1.1 200 OK"))
+        assertEquals("http://192.168.1.5:8080/play?a=1&b=2", handler.lastUri)
     }
 }

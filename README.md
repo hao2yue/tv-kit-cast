@@ -165,3 +165,11 @@ echo "no" | & "$sdk\cmdline-tools\latest\bin\avdmanager.bat" create avd -n "tv_a
    - 可点击诊断页 **「导出日志到存储」** 获取完整设备信息、解码器列表和日志排查。
 3. **升级安装失败**：
    - 后续升级覆盖安装请使用同一个 `keystore/kitcast.jks` 签名文件；若更换了签名，需先卸载旧版再安装。
+
+## 开发文档
+
+- [docs/README.md](docs/README.md)：文档目录与修改记录模板
+- [docs/architecture.md](docs/architecture.md)：系统架构图、开源参考对比与 Android 4.4 约束
+- [docs/development-log.md](docs/development-log.md)：从调研到 `v1.0.1` 的完整开发历程
+- [docs/changelog.md](docs/changelog.md)：需求与 Bug 修改记录
+- [AGENTS.md](AGENTS.md)：项目协作规则（**修改需求或修 Bug 前先更新文档留痕**）

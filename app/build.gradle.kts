@@ -13,8 +13,8 @@ android {
         applicationId = "com.kitcast.tv"
         minSdk = 19
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.1.0"
         multiDexEnabled = true
     }
 
@@ -89,6 +89,10 @@ dependencies {
 
     // OkHttp 3.12.x LTS (official Android 4.4 / API 19 support)
     implementation("com.squareup.okhttp3:okhttp:3.12.13")
+
+    // Pure-Java TLS 1.2/1.3 (AES-GCM / ChaCha20 / ECDSA) for Android 4.4 where system OpenSSL 1.0.1 lacks AEAD ciphers
+    implementation("org.bouncycastle:bcprov-jdk15to18:1.78.1")
+    implementation("org.bouncycastle:bctls-jdk15to18:1.78.1")
 
     testImplementation("junit:junit:4.13.2")
 }

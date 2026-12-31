@@ -8,6 +8,7 @@ import android.os.Looper
 import com.kitcast.tv.config.AppPrefs
 import com.kitcast.tv.diag.DiagLog
 import com.kitcast.tv.player.PlayerActivity
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 
 object DlnaController : DlnaActionHandler {
@@ -23,12 +24,16 @@ object DlnaController : DlnaActionHandler {
     @Volatile private var httpServerRef: DlnaHttpServer? = null
     @Volatile private var playerCallback: PlayerCallback? = null
 
+    private const val LAUNCH_GRACE_MS = 10_000L
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val lock = Any()
+    private val playbackGeneration = AtomicLong(0L)
     @Volatile private var snapshot = TransportSnapshot()
     @Volatile private var lastNotifiedState: PlaybackState = PlaybackState.NO_MEDIA_PRESENT
     @Volatile private var mutedFlag: Boolean = false
     @Volatile private var pendingMedia: MediaItem? = null
+    @Volatile private var pendingLaunchAtMs: Long = 0L
 
     fun attachContext(context: Context) {
         appContext = context.applicationContext
@@ -39,17 +44,31 @@ object DlnaController : DlnaActionHandler {
     }
 
     fun attachPlayer(callback: PlayerCallback): MediaItem? {
-        playerCallback = callback
         synchronized(lock) {
+            playerCallback = callback
             val pending = pendingMedia
             pendingMedia = null
+            pendingLaunchAtMs = 0L
             return pending
         }
     }
 
-    fun detachPlayer(callback: PlayerCallback) {
-        if (playerCallback === callback) {
-            playerCallback = null
+    fun detachPlayer(callback: PlayerCallback, markStoppedIfActive: Boolean = false) {
+        var shouldNotify = false
+        synchronized(lock) {
+            if (playerCallback === callback) {
+                playerCallback = null
+                if (markStoppedIfActive && pendingMedia == null &&
+                    snapshot.state != PlaybackState.STOPPED &&
+                    snapshot.state != PlaybackState.NO_MEDIA_PRESENT
+                ) {
+                    snapshot = snapshot.copy(state = PlaybackState.STOPPED)
+                    shouldNotify = true
+                }
+            }
+        }
+        if (shouldNotify) {
+            emitTransportEvent(force = true)
         }
     }
 
@@ -57,7 +76,32 @@ object DlnaController : DlnaActionHandler {
 
     override fun getUdn(): String = AppPrefs.udn
 
-    override fun getSnapshot(): TransportSnapshot = snapshot
+    override fun getSnapshot(): TransportSnapshot {
+        var reconciled = false
+        val snap = synchronized(lock) {
+            val cur = snapshot
+            val noActivePlayer = playerCallback == null
+            val launchExpired = pendingMedia == null ||
+                (pendingLaunchAtMs > 0L && System.currentTimeMillis() - pendingLaunchAtMs > LAUNCH_GRACE_MS)
+            if (noActivePlayer && launchExpired &&
+                (cur.state == PlaybackState.PLAYING ||
+                    cur.state == PlaybackState.PAUSED_PLAYBACK ||
+                    cur.state == PlaybackState.TRANSITIONING)
+            ) {
+                pendingMedia = null
+                pendingLaunchAtMs = 0L
+                snapshot = cur.copy(state = PlaybackState.STOPPED)
+                reconciled = true
+                snapshot
+            } else {
+                cur
+            }
+        }
+        if (reconciled) {
+            emitTransportEvent(force = true)
+        }
+        return snap
+    }
 
     override fun onSetAvTransportUri(uri: String, metadata: String) {
         if (uri.isBlank()) {
@@ -70,13 +114,16 @@ object DlnaController : DlnaActionHandler {
             url = uri,
             title = title,
             mimeType = parsed.mimeType,
-            metadataXml = metadata
+            metadataXml = metadata,
+            subtitles = parsed.subtitles
         )
         DiagLog.lastCastTitle = title
         DiagLog.lastCastUrl = uri
         DiagLog.lastError = ""
-        DiagLog.i("DLNA", "收到投屏: title=\"$title\", mime=${parsed.mimeType}")
+        val subHint = if (parsed.subtitles.isNotEmpty()) ", subtitles=${parsed.subtitles.size}" else ""
+        DiagLog.i("DLNA", "收到投屏: title=\"$title\", mime=${parsed.mimeType}$subHint")
 
+        val gen = playbackGeneration.incrementAndGet()
         synchronized(lock) {
             snapshot = snapshot.copy(
                 state = PlaybackState.TRANSITIONING,
@@ -88,14 +135,19 @@ object DlnaController : DlnaActionHandler {
                 errorMessage = ""
             )
             pendingMedia = item
+            pendingLaunchAtMs = System.currentTimeMillis()
         }
         emitTransportEvent(force = true)
 
         // Start playback immediately so apps that omit Play or send Play 50ms later both work seamlessly
         mainHandler.post {
+            if (playbackGeneration.get() != gen) return@post
             val cb = playerCallback
             if (cb != null) {
-                synchronized(lock) { pendingMedia = null }
+                synchronized(lock) {
+                    pendingMedia = null
+                    pendingLaunchAtMs = 0L
+                }
                 cb.onPlayMedia(item)
             } else {
                 launchPlayerActivity(item)
@@ -123,7 +175,8 @@ object DlnaController : DlnaActionHandler {
                 when (snapshot.state) {
                     PlaybackState.PAUSED_PLAYBACK -> cb.onResumePlayback()
                     PlaybackState.STOPPED, PlaybackState.NO_MEDIA_PRESENT -> {
-                        val item = MediaItem(current.currentUrl, current.title, metadataXml = current.metadataXml)
+                        val parsed = DidlMetadataParser.parse(current.metadataXml)
+                        val item = MediaItem(current.currentUrl, current.title, mimeType = parsed.mimeType, metadataXml = current.metadataXml, subtitles = parsed.subtitles)
                         cb.onPlayMedia(item)
                     }
                     else -> {
@@ -135,8 +188,12 @@ object DlnaController : DlnaActionHandler {
                 if (alreadyLaunching && current.state == PlaybackState.TRANSITIONING) {
                     return@post
                 }
-                val item = MediaItem(current.currentUrl, current.title, metadataXml = current.metadataXml)
-                synchronized(lock) { pendingMedia = item }
+                val parsed = DidlMetadataParser.parse(current.metadataXml)
+                val item = MediaItem(current.currentUrl, current.title, mimeType = parsed.mimeType, metadataXml = current.metadataXml, subtitles = parsed.subtitles)
+                synchronized(lock) {
+                    pendingMedia = item
+                    pendingLaunchAtMs = System.currentTimeMillis()
+                }
                 launchPlayerActivity(item)
             }
         }
@@ -149,8 +206,10 @@ object DlnaController : DlnaActionHandler {
 
     override fun onStop() {
         DiagLog.i("DLNA", "Stop")
+        val gen = playbackGeneration.incrementAndGet()
         synchronized(lock) {
             pendingMedia = null
+            pendingLaunchAtMs = 0L
             snapshot = snapshot.copy(
                 state = PlaybackState.STOPPED,
                 nextUrl = "",
@@ -159,7 +218,10 @@ object DlnaController : DlnaActionHandler {
             )
         }
         emitTransportEvent(force = true)
-        mainHandler.post { playerCallback?.onStopPlayback() }
+        mainHandler.post {
+            if (playbackGeneration.get() != gen) return@post
+            playerCallback?.onStopPlayback()
+        }
     }
 
     override fun onSeek(unit: String, target: String) {

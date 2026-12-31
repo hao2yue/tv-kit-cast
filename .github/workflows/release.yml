@@ -84,31 +84,16 @@ jobs:
 
           APK_OUT="KitCast-${TAG}.apk"
           cp app/build/outputs/apk/release/app-release.apk "${APK_OUT}"
-          sha256sum "${APK_OUT}" > SHA256SUMS.txt
-          ls -lh "${APK_OUT}" SHA256SUMS.txt
+          cp docs/changelog.md CHANGELOG.md
+          cp docs/development-log.md DEVELOPMENT-LOG.md
+          sha256sum "${APK_OUT}" CHANGELOG.md DEVELOPMENT-LOG.md > SHA256SUMS.txt
+          ls -lh "${APK_OUT}" CHANGELOG.md DEVELOPMENT-LOG.md SHA256SUMS.txt
 
-          cat > RELEASE_NOTES.md <<EOF
-          ## KitCast 轻享投屏 ${TAG}
-
-          专为 **Android 4.4+ (API 19 / KitKat)** 老电视打造的轻量、无广告、免登录、纯 Kotlin DLNA 投屏接收端。
-
-          ### 核心特性
-          - **完整 DLNA / UPnP AV 协议支持**：SSDP 组播发现、`AVTransport:1` / `RenderingControl:1` / `ConnectionManager:1` SOAP 控制与 GENA 事件推送，兼容国内视频 App 双重转义 DIDL-Lite 元数据。
-          - **无缝自动连播与单集循环**：支持标准 `SetNextAVTransportURI` 预加载切集；播完瞬间锁定 `STOPPED` 状态与片尾进度，并提供 6 秒无缝过渡倒计时等待手机推下一集；播放控制栏与设置页均提供单集循环开关。
-          - **双解码引擎 + Android 4.4 HTTPS / TLS 1.2 补丁**：默认 ExoPlayer 2.19.1（支持 HLS `.m3u8`、DASH `.mpd`、MP4、TS 等），内置系统原生 `MediaPlayer` 兜底；基于 OkHttp 3.12.13 默认启用 TLS 1.2 与老系统过期根证书兼容模式。
-          - **开机自启与多网卡自适应**：前台服务常驻 + `MulticastLock` / `WifiLock`，自动兼容有线（`eth0`）与 Wi-Fi（`wlan0`）。
-          - **遥控器友好界面与无 ADB 诊断**：内置本机解码测试、实时日志、H.264/HEVC 解码器探测、上次崩溃堆栈查看及日志导出。
-
-          ### Android 4.4 安装说明
-          1. 下载下方 \`${APK_OUT}\` 并复制到 **FAT32 格式** U 盘根目录（可用 \`SHA256SUMS.txt\` 校验完整性）。
-          2. 在电视设置中开启 **「允许安装未知来源应用」**。
-          3. 插入 U 盘，使用电视自带文件管理器点击 APK 安装并首次打开一次，确认右上角显示绿色 **「DLNA 投屏已就绪」**。
-
-          ### 兼容性校验
-          - \`minSdkVersion = 19\`（Android 4.4 KitKat）
-          - 已开启 **V1 (JAR) + V2** 双重签名
-          - 已通过全部 JVM 单元测试与 Android 4.4.2 (API 19) 模拟器实测
-          EOF
+          python3 scripts/extract_release_notes.py "${TAG}" \
+            --changelog docs/changelog.md \
+            --apk "${APK_OUT}" \
+            --out RELEASE_NOTES.md
+          cat RELEASE_NOTES.md
 
       - name: Publish GitHub Release
         env:
@@ -117,9 +102,10 @@ jobs:
         run: |
           APK_OUT="KitCast-${TAG}.apk"
           if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" "${APK_OUT}" SHA256SUMS.txt --clobber
+            gh release edit "${TAG}" --notes-file RELEASE_NOTES.md
+            gh release upload "${TAG}" "${APK_OUT}" SHA256SUMS.txt CHANGELOG.md DEVELOPMENT-LOG.md --clobber
           else
-            gh release create "${TAG}" "${APK_OUT}" SHA256SUMS.txt \
+            gh release create "${TAG}" "${APK_OUT}" SHA256SUMS.txt CHANGELOG.md DEVELOPMENT-LOG.md \
               --title "KitCast ${TAG}" \
               --notes-file RELEASE_NOTES.md
           fi

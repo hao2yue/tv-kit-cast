@@ -119,9 +119,12 @@ class OkHttp3DataSource(
 
         val bytesToSkip = if (responseCode == 200 && dataSpec.position != 0L) dataSpec.position else 0L
         val contentLength = resp.body()?.contentLength() ?: -1L
+        val availableBytes = if (contentLength != -1L) (contentLength - bytesToSkip).coerceAtLeast(0L) else -1L
         bytesToRead = when {
+            dataSpec.length != C.LENGTH_UNSET.toLong() && availableBytes != -1L ->
+                minOf(dataSpec.length, availableBytes)
             dataSpec.length != C.LENGTH_UNSET.toLong() -> dataSpec.length
-            contentLength != -1L -> (contentLength - bytesToSkip).coerceAtLeast(0L)
+            availableBytes != -1L -> availableBytes
             else -> C.LENGTH_UNSET.toLong()
         }
 
@@ -191,6 +194,7 @@ class OkHttp3DataSource(
     private fun buildRequest(dataSpec: DataSpec): Request {
         val urlStr = dataSpec.uri.toString()
         val httpUrl = HttpUrl.parse(urlStr)
+            ?: HttpUrl.parse(urlStr.replace(" ", "%20"))
             ?: throw HttpDataSource.HttpDataSourceException(
                 "Malformed URL: $urlStr",
                 dataSpec,

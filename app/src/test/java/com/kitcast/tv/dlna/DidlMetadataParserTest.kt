@@ -29,4 +29,24 @@ class DidlMetadataParserTest {
         )
         assertEquals("", DidlMetadataParser.extractMimeFromProtocolInfo("http-get:*:*:*"))
     }
+
+    @Test
+    fun extractsExternalSubtitlesFromCaptionInfoAndRes() {
+        val didl = """<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:sec="http://www.sec.co.kr/">
+            <item id="1" parentID="0" restricted="1">
+              <dc:title>Dune</dc:title>
+              <res protocolInfo="http-get:*:video/x-matroska:*">http://192.168.1.2:8096/video.mkv</res>
+              <sec:CaptionInfoEx sec:type="srt" xml:lang="zh">http://192.168.1.2:8096/sub_zh.srt</sec:CaptionInfoEx>
+              <res protocolInfo="http-get:*:text/vtt:*">http://192.168.1.2:8096/sub_en.vtt</res>
+            </item>
+          </DIDL-Lite>"""
+
+        val parsed = DidlMetadataParser.parse(didl)
+        assertEquals(2, parsed.subtitles.size)
+        assertEquals("http://192.168.1.2:8096/sub_zh.srt", parsed.subtitles[0].url)
+        assertEquals("application/x-subrip", parsed.subtitles[0].mimeType)
+        assertEquals("zh", parsed.subtitles[0].language)
+        assertEquals("http://192.168.1.2:8096/sub_en.vtt", parsed.subtitles[1].url)
+        assertEquals("text/vtt", parsed.subtitles[1].mimeType)
+    }
 }
