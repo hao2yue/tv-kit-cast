@@ -18,6 +18,27 @@
 
 ---
 
+## v1.1.1（2026-12-31）
+
+### 2026-12-31 | [发布] 升级版本号至 1.1.1
+- **问题/动机**：发布 Android 4.4 老电视/盒子开机自启失效缺陷修复版本。
+- **方案**：`versionCode` 升至 `4`，`versionName` 升至 `"1.1.1"`，归档 `docs/changelog.md` 与 `docs/development-log.md`，打标 `v1.1.1` 触发 GitHub Release 自动发布。
+- **涉及文件**：`app/build.gradle.kts`、`docs/changelog.md`、`docs/development-log.md`。
+- **验证**：`.\gradlew.bat testDebugUnitTest assembleRelease` 与 `extract_release_notes.py v1.1.1` 全部通过；标签 `v1.1.1` 已推送至 `origin`。
+
+### 2026-12-31 | [缺陷] 加固 Android 4.4 电视开机自启广播覆盖、防清理复检与自启诊断记录
+- **问题/动机**：在 Android 4.4 老电视/盒子断电冷启动或重启后，仅监听 `BOOT_COMPLETED` / `QUICKBOOT_POWERON` 易被国产电视 ROM 自启管理拦截或延迟丢弃，且部分电视开机后 15~30 秒会执行开机内存清理杀掉刚启动的服务；同时缺少持久化自启记录，难以在诊断页确认开机广播是否到达。
+- **方案**：
+  - 在 `AndroidManifest.xml` 中为 `BootReceiver` 主开机过滤器增加高优先级 `android:priority="1000"`，补全 `LOCKED_BOOT_COMPLETED` / `REBOOT` / `USER_PRESENT` / `ACTION_POWER_CONNECTED` / `DREAMING_STOPPED` / `TIME_SET`，并新增 Android 4.4–6.0 开机联网/挂载存储兜底过滤器（`CONNECTIVITY_CHANGE`、`WIFI_STATE_CHANGED`、`wifi.STATE_CHANGE`、`MEDIA_MOUNTED`）。
+  - 在 `BootReceiver.kt` 中抽离可测试的启动策略（按 API 版本与服务运行态去重，API 31+ 仅允许系统豁免广播后台拉起），开机拉起后通过 `AlarmManager` 安排一次延迟 35 秒的 `BOOT_WATCHDOG` 复检以对抗系统开机清理，并在 `AppPrefs` 持久化最近 5 条自启触发记录供 `DiagnosticsActivity` 展示。
+  - 在 `DlnaService.kt` 中改用 `ServiceCompat.startForeground(..., FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)` 适配 Android 14+，动态监听 `ACTION_SCREEN_ON` 在待机唤醒时补发 SSDP Alive，并重写 `onTaskRemoved` 在开启自启时通过延迟闹钟自恢复。
+- **涉及文件**：`app/src/main/AndroidManifest.xml`、`app/src/main/java/com/kitcast/tv/service/BootReceiver.kt`、`app/src/main/java/com/kitcast/tv/service/DlnaService.kt`、`app/src/main/java/com/kitcast/tv/config/AppPrefs.kt`、`app/src/main/java/com/kitcast/tv/diag/DiagLog.kt`、`app/src/main/java/com/kitcast/tv/ui/SettingsActivity.kt`、`app/src/test/java/com/kitcast/tv/service/BootStartupPolicyTest.kt`、`docs/architecture.md`、`docs/changelog.md`。
+- **验证**：
+  - `.\gradlew.bat testDebugUnitTest assembleDebug` 全部通过（含新增 `BootStartupPolicyTest` 8 项单测，覆盖 API 19/31/34 广播策略、运行态去重与复检防循环）。
+  - 在官方 Android 4.4.2 (API 19) 模拟器 `tv_api19` 实测冷启动重启（`adb reboot`，全程不手动打开界面）：`USER_PRESENT`、`TIME_SET`、`BOOT_COMPLETED` 自动拉起前台 `DlnaService`（`isForeground=true`，绑定 `10.0.2.15:49152` + SSDP `239.255.255.250:1900`），直连 `/device.xml` 返回完整 `MediaRenderer` 描述，`kitcast_prefs.xml` 正常持久化 `boot_trigger_history`；模拟停止服务后触发 `BOOT_WATCHDOG` 成功自动拉回前台服务。
+
+---
+
 ## v1.1.0（2026-12-31）
 
 ### 2026-12-31 | [发布] 升级版本号至 1.1.0

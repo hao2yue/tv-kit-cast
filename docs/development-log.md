@@ -77,3 +77,12 @@
 - **Android 4.4 现代 HTTPS 兼容**：通过飞牛影视双模拟器联调捕获 Android 4.4 OpenSSL 1.0.1e 缺少 `AES-GCM`/`ChaCha20` 套件导致握手失败的问题，引入纯 Java 的 BouncyCastle TLS 引擎（`bcprov-jdk15to18:1.78.1` + `bctls-jdk15to18:1.78.1`，零 `.so`），在 API 19 实测打通 `AES-GCM` / `ECDSA` 现代 HTTPS 站点。
 - **禁止静默吞异常与 B 站投屏实测修复**：在 `AGENTS.md` 新增异常与日志规范；为 `DiagLog.w` 增加 `Throwable` 参数并全面清理 12 个源码文件中的静默 `catch`；修复新投屏沿用上次降级内核及原生 `MediaPlayer` 报错后循环刷 `error (-38, 0)` 的问题。
 - **发版**：升级 `versionCode = 3`、`versionName = "1.1.0"`，推送 `v1.1.0` 标签触发 GitHub Release。
+
+## 阶段 10：Android 4.4 开机自启加固与 `v1.1.1` 发布（2026-12-31）
+
+- **问题反馈**：Android 4.4 老电视/盒子断电冷启动或重启后后台服务未自动拉起，手机无法直接搜到投屏设备，需手动点开应用。
+- **加固方案**：
+  - 在 `AndroidManifest.xml` 中将 `BootReceiver` 主开机过滤器提升至高优先级（`priority="1000"`），补全 `LOCKED_BOOT_COMPLETED` / `REBOOT` / `USER_PRESENT` / `ACTION_POWER_CONNECTED` / `DREAMING_STOPPED` / `TIME_SET`，并新增 Android 4.4–6.0 开机联网（`CONNECTIVITY_CHANGE`、`WIFI_STATE_CHANGED`、`wifi.STATE_CHANGE`）与存储挂载（`MEDIA_MOUNTED`）兜底广播。
+  - 抽离 `BootStartupPolicy` 按系统版本与运行态去重（API 31+ 仅放行系统豁免广播），在 API < 31 上开机拉起后通过 `AlarmManager` 预约 35 秒 `BOOT_WATCHDOG` 复检以对抗电视开机清理；在 `AppPrefs` 持久化最近 5 条自启记录并在诊断页展示。
+  - `DlnaService` 改用 `ServiceCompat.startForeground` 规范适配 API 19–34，动态监听 `ACTION_SCREEN_ON` 亮屏补发 SSDP Alive，并重写 `onTaskRemoved` 支持任务移除后 3 秒自恢复。
+- **实测与发版**：在官方 Android 4.4.2 模拟器 `tv_api19` 实测 `adb reboot` 冷启动无 UI 自启及 `BOOT_WATCHDOG` 停服拉回全部通过；升级 `versionCode = 4`、`versionName = "1.1.1"`，推送 `v1.1.1` 标签触发 GitHub Release。

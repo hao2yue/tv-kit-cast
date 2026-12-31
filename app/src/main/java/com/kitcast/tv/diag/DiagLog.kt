@@ -164,6 +164,7 @@ object DiagLog {
             listOfNotNull(Build.CPU_ABI, Build.CPU_ABI2).filter { it.isNotBlank() }.joinToString(", ")
         }
         val netAll = NetworkUtils.describeAllInterfaces()
+        val bootHistory = AppPrefs.bootHistory.ifBlank { "无" }
         val lastCrash = AppPrefs.lastCrash.ifBlank { "无" }
         return buildString {
             appendLine("=== 设备与系统 ===")
@@ -193,6 +194,9 @@ object DiagLog {
             appendLine()
             appendLine("=== 视频硬解/软解 ===")
             appendLine(queryVideoDecoders())
+            appendLine()
+            appendLine("=== 最近自启记录 ===")
+            appendLine(bootHistory)
             appendLine()
             appendLine("=== 上次崩溃记录 ===")
             appendLine(lastCrash)

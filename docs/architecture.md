@@ -38,7 +38,7 @@ flowchart LR
 | 包 / 文件 | 职责 |
 | :--- | :--- |
 | `KitCastApp.kt` | `MultiDexApplication` 入口、初始化 `AppPrefs` 与全局未捕获崩溃堆栈持久化 |
-| `config/AppPrefs.kt` | 持久化设备名、UDN、开机自启、默认播放内核、TLS 兼容开关、HTTP 端口、`loopSingle`、上次崩溃记录 |
+| `config/AppPrefs.kt` | 持久化设备名、UDN、开机自启、默认播放内核、TLS 兼容开关、HTTP 端口、`loopSingle`、最近自启记录与上次崩溃记录 |
 | `diag/DiagLog.kt` | 线程安全 300 条内存环形日志、SSDP/HTTP 计数、API 19 `MediaCodecList` 解码器探测、日志导出 |
 | `net/NetworkUtils.kt` | 枚举活动 IPv4 网卡（优先有线 `eth*` 与 `wlan*`） |
 | `net/Tls12Compat.kt` | `Tls12SocketFactory` + 纯 Java BouncyCastle TLS 1.2/1.3（API < 24 支持 `AES-GCM`/`ChaCha20`/`ECDSA`）+ 可选过期 CA 兼容信任策略（OkHttp 3.12.13） |
@@ -47,8 +47,8 @@ flowchart LR
 | `dlna/SsdpServer.kt` | 组播 `M-SEARCH` 响应、每 45 秒 `ssdp:alive` 广播与退出 `ssdp:byebye` |
 | `dlna/DlnaHttpServer.kt` | 纯 Java `ServerSocket` HTTP/1.1 服务器，支持 `AVTransport`/`RenderingControl`/`ConnectionManager`、CDATA 解包与原始 Socket GENA `NOTIFY` 推送 |
 | `dlna/DlnaController.kt` | 协调播放状态（含 `playbackGeneration` 防 `Stop` 竞态与状态回收）、音量/静音、去重启动 `PlayerActivity` 与 `SetNextAVTransportURI` 队列 |
-| `service/DlnaService.kt` | 前台常驻服务、`MulticastLock`/`WifiLock`、网络监听与 15 秒看门狗自动重绑 |
-| `service/BootReceiver.kt` | 接收 `BOOT_COMPLETED` / `QUICKBOOT_POWERON` / `MY_PACKAGE_REPLACED` 自动拉起服务 |
+| `service/DlnaService.kt` | 前台常驻服务（`ServiceCompat` 适配 API 19–34）、`MulticastLock`/`WifiLock`、网络与亮屏唤醒监听、15 秒看门狗及 `onTaskRemoved` 自恢复 |
+| `service/BootReceiver.kt` | 接收高优先级开机广播及 Android 4.4 联网/存储挂载兜底广播，带运行态去重、35 秒 `AlarmManager` 防清理复检与自启日志持久化 |
 | `player/OkHttp3DataSource.kt` | 实现 ExoPlayer `HttpDataSource`（支持 Range EOF 截断与空格 URL 容错），绕过会拉入 OkHttp 4.x 的 `extension-okhttp` |
 | `player/PlayerActivity.kt` | 双内核全屏播放器、软解兼容回退、断流自动重连、音轨/字幕切换、三档画面比例、遥控器按键、单集循环与 6 秒自动连播过渡倒计时 |
 | `ui/*` | 遥控器 D-Pad 友好的首页、本机解码测试对话框、设置页与无 ADB 诊断日志页 |

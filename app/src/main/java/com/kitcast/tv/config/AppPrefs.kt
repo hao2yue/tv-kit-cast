@@ -3,6 +3,9 @@ package com.kitcast.tv.config
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 
 enum class PlayerEngine(val displayName: String) {
@@ -26,6 +29,8 @@ object AppPrefs {
     private const val KEY_HTTP_PORT = "http_port"
     private const val KEY_LOOP_SINGLE = "loop_single"
     private const val KEY_LAST_CRASH = "last_crash"
+    private const val KEY_BOOT_HISTORY = "boot_trigger_history"
+    private const val MAX_BOOT_HISTORY = 5
 
     @Volatile
     private var prefs: SharedPreferences? = null
@@ -104,5 +109,21 @@ object AppPrefs {
 
     fun clearLastCrash() {
         requirePrefs().edit().remove(KEY_LAST_CRASH).apply()
+    }
+
+    val bootHistory: String
+        get() = requirePrefs().getString(KEY_BOOT_HISTORY, "") ?: ""
+
+    fun recordBootEvent(event: String) {
+        val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+        val line = "[$ts] $event"
+        val existing = bootHistory
+            .lineSequence()
+            .filter { it.isNotBlank() }
+            .toMutableList()
+        existing.add(0, line)
+        val trimmed = existing.take(MAX_BOOT_HISTORY).joinToString("\n")
+        // commit() synchronously so it persists even if TV ROM kills the process shortly after boot
+        requirePrefs().edit().putString(KEY_BOOT_HISTORY, trimmed).commit()
     }
 }

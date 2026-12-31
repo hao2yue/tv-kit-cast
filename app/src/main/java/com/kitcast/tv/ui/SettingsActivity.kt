@@ -9,6 +9,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.kitcast.tv.R
 import com.kitcast.tv.config.AppPrefs
 import com.kitcast.tv.config.PlayerEngine
+import com.kitcast.tv.service.BootReceiver
 import com.kitcast.tv.service.DlnaService
 
 class SettingsActivity : AppCompatActivity() {
@@ -34,6 +35,9 @@ class SettingsActivity : AppCompatActivity() {
         btnDeviceName.setOnClickListener { showNameDialog() }
         btnAutoStart.setOnClickListener {
             AppPrefs.autoStartOnBoot = !AppPrefs.autoStartOnBoot
+            if (!AppPrefs.autoStartOnBoot) {
+                BootReceiver.cancelWatchdog(this)
+            }
             refreshLabels()
         }
         btnEngine.setOnClickListener {

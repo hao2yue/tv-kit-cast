@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -16,6 +17,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.kitcast.tv.R
 import com.kitcast.tv.config.AppPrefs
@@ -149,6 +151,14 @@ class DlnaService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (AppPrefs.autoStartOnBoot && Build.VERSION.SDK_INT < 31) {
+            DiagLog.i("Service", "任务被移除，已预约 3 秒后自恢复投屏服务")
+            BootReceiver.scheduleWatchdog(applicationContext, 3_000L)
+        }
+    }
 
     override fun onDestroy() {
         destroying = true
@@ -295,16 +305,30 @@ class DlnaService : Service() {
     private fun registerConnectivityWatcher() {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
-                if (!destroying) {
+                if (destroying) return
+                if (intent?.action == Intent.ACTION_SCREEN_ON) {
+                    worker.submit {
+                        if (boundIp.isNotBlank() && httpServer != null && ssdpServer != null) {
+                            ssdpServer?.sendAliveBurst()
+                            DiagLog.i("Service", "屏幕唤醒，已补发 SSDP 发现广播")
+                        } else {
+                            ensureNetworkServers(forceRestart = false)
+                        }
+                    }
+                } else {
                     worker.submit { ensureNetworkServers(forceRestart = false) }
                 }
             }
         }
         connectivityReceiver = receiver
         try {
-            registerReceiver(receiver, IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION))
+            val filter = IntentFilter().apply {
+                addAction(ConnectivityManager.CONNECTIVITY_ACTION)
+                addAction(Intent.ACTION_SCREEN_ON)
+            }
+            registerReceiver(receiver, filter)
         } catch (t: Throwable) {
-            DiagLog.w("Service", "注册网络监听失败", t)
+            DiagLog.w("Service", "注册网络与唤醒监听失败", t)
         }
     }
 
@@ -351,7 +375,12 @@ class DlnaService : Service() {
 
     private fun startForegroundCompat(text: String) {
         try {
-            startForeground(NOTIFICATION_ID, buildNotification(text))
+            val fgType = if (Build.VERSION.SDK_INT >= 29) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            } else {
+                0
+            }
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(text), fgType)
         } catch (t: Throwable) {
             DiagLog.w("Service", "startForeground 失败", t)
         }
