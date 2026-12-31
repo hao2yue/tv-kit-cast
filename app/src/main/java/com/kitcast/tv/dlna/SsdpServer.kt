@@ -136,7 +136,12 @@ class SsdpServer {
         try {
             val group = InetAddress.getByName(MULTICAST_ADDR)
             val nif = if (!interfaceName.isNullOrBlank()) {
-                try { NetworkInterface.getByName(interfaceName) } catch (_: Throwable) { null }
+                try {
+                    NetworkInterface.getByName(interfaceName)
+                } catch (t: Throwable) {
+                    DiagLog.w("SSDP", "按名称获取网卡 $interfaceName 失败", t)
+                    null
+                }
             } else null
 
             val ms = MulticastSocket(null)
@@ -148,7 +153,8 @@ class SsdpServer {
                 try {
                     ms.networkInterface = nif
                     ms.joinGroup(InetSocketAddress(group, MULTICAST_PORT), nif)
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    DiagLog.w("SSDP", "指定网卡加入组播失败，回退默认组播加入", t)
                     ms.joinGroup(group)
                 }
             } else {
@@ -194,7 +200,7 @@ class SsdpServer {
                 // Expected to check running flag periodically
             } catch (t: Throwable) {
                 if (running.get()) {
-                    DiagLog.w("SSDP", "接收异常: ${t.message}")
+                    DiagLog.w("SSDP", "接收异常", t)
                 }
             }
         }
@@ -216,7 +222,7 @@ class SsdpServer {
                 ms.send(out)
                 DiagLog.ssdpReplyCount.incrementAndGet()
             } catch (t: Throwable) {
-                DiagLog.w("SSDP", "回复 M-SEARCH 失败: ${t.message}")
+                DiagLog.w("SSDP", "回复 M-SEARCH 失败", t)
             }
         }
     }
@@ -238,7 +244,7 @@ class SsdpServer {
                     if (repeat == 0) Thread.sleep(150L)
                 }
             } catch (t: Throwable) {
-                if (running.get()) DiagLog.w("SSDP", "发送 alive 广播失败: ${t.message}")
+                if (running.get()) DiagLog.w("SSDP", "发送 alive 广播失败", t)
             }
         }, "KitCast-SSDP-Burst").apply { isDaemon = true; start() }
     }
@@ -254,7 +260,8 @@ class SsdpServer {
                     .toByteArray(Charsets.UTF_8)
                 ms.send(DatagramPacket(bytes, bytes.size, group, MULTICAST_PORT))
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            DiagLog.w("SSDP", "发送 byebye 广播失败", t)
         }
     }
 
@@ -263,7 +270,8 @@ class SsdpServer {
         if (!running.getAndSet(false) && socket == null) return
         try {
             scheduler?.shutdownNow()
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            DiagLog.w("SSDP", "关闭 SSDP 定时任务异常", t)
         }
         scheduler = null
 
@@ -280,11 +288,13 @@ class SsdpServer {
                     } else {
                         ms.leaveGroup(group)
                     }
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    DiagLog.w("SSDP", "退出 SSDP 组播组异常", t)
                 }
                 ms.close()
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            DiagLog.w("SSDP", "关闭 SSDP Socket 异常", t)
         }
         socket = null
         multicastGroup = null

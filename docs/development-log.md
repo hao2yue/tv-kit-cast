@@ -75,4 +75,5 @@
 - **播放兼容性增强**：修复 `OkHttp3DataSource` Range EOF 截断与 CDATA URL 解析；开启 `DefaultRenderersFactory.setEnableDecoderFallback(true)` 与 `AudioAttributes` 音频焦点；新增「ExoPlayer 硬解 / ExoPlayer 软解 / 原生 MediaPlayer」循环切换、「适应 / 裁剪 / 拉伸」三档画面比例，以及 `onTracksChanged` 黑屏/无声自动切核与不支持编码（如 Android 4.4 播放 H.265/HEVC）明确提示。
 - **音轨与字幕切换**：支持 `DidlMetadataParser` 解析 DLNA `<sec:CaptionInfoEx>` 与字幕 `<res>` 外挂字幕，通过 `MergingMediaSource` 挂载；播放控制栏新增「音轨」「字幕」切换弹窗（外层 `HorizontalScrollView` 兼容矮屏高 DPI 电视），覆盖 ExoPlayer 与原生 `MediaPlayer`。
 - **Android 4.4 现代 HTTPS 兼容**：通过飞牛影视双模拟器联调捕获 Android 4.4 OpenSSL 1.0.1e 缺少 `AES-GCM`/`ChaCha20` 套件导致握手失败的问题，引入纯 Java 的 BouncyCastle TLS 引擎（`bcprov-jdk15to18:1.78.1` + `bctls-jdk15to18:1.78.1`，零 `.so`），在 API 19 实测打通 `AES-GCM` / `ECDSA` 现代 HTTPS 站点。
+- **禁止静默吞异常与 B 站投屏实测修复**：在 `AGENTS.md` 新增异常与日志规范；为 `DiagLog.w` 增加 `Throwable` 参数并全面清理 12 个源码文件中的静默 `catch`；修复新投屏沿用上次降级内核及原生 `MediaPlayer` 报错后循环刷 `error (-38, 0)` 的问题。
 - **发版**：升级 `versionCode = 3`、`versionName = "1.1.0"`，推送 `v1.1.0` 标签触发 GitHub Release。

@@ -20,3 +20,5 @@ keystore/*.keystore
 # Temp
 *.tmp
 *.log
+__pycache__/
+*.pyc

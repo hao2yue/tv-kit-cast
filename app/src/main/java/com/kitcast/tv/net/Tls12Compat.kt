@@ -78,7 +78,7 @@ object Tls12Compat {
         try {
             BouncyCastleJsseProvider(BouncyCastleProvider())
         } catch (t: Throwable) {
-            DiagLog.w("TLS", "初始化 BouncyCastleJsseProvider 失败: ${t.message}")
+            DiagLog.w("TLS", "初始化 BouncyCastleJsseProvider 失败", t)
             null
         }
     }
@@ -90,7 +90,7 @@ object Tls12Compat {
                 try {
                     return SSLContext.getInstance("TLS", provider)
                 } catch (t: Throwable) {
-                    DiagLog.w("TLS", "BouncyCastle TLS Context 创建失败，回退系统 SSLContext: ${t.message}")
+                    DiagLog.w("TLS", "BouncyCastle TLS Context 创建失败，回退系统 SSLContext", t)
                 }
             }
         }
@@ -141,7 +141,7 @@ object Tls12Compat {
                 DiagLog.i("TLS", "已启用 $engineTag (系统默认证书库)")
             }
         } catch (t: Throwable) {
-            DiagLog.w("TLS", "TLS 1.2/1.3 适配初始化异常: ${t.message}")
+            DiagLog.e("TLS", "TLS 1.2/1.3 适配初始化异常", t)
         }
         return builder.build()
     }

@@ -9,6 +9,7 @@ import com.google.android.exoplayer2.upstream.DataSpec
 import com.google.android.exoplayer2.upstream.HttpDataSource
 import com.google.android.exoplayer2.upstream.HttpDataSource.InvalidResponseCodeException
 import com.google.android.exoplayer2.upstream.HttpDataSource.RequestProperties
+import com.kitcast.tv.diag.DiagLog
 import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.MediaType
@@ -91,6 +92,7 @@ class OkHttp3DataSource(
             response = resp
             responseByteStream = resp.body()?.byteStream()
         } catch (e: IOException) {
+            DiagLog.e("HTTP", "打开媒体流失败: ${dataSpec.uri}", e)
             throw HttpDataSource.HttpDataSourceException.createForIOException(
                 e,
                 dataSpec,
@@ -103,7 +105,8 @@ class OkHttp3DataSource(
             val headers = resp.headers().toMultimap()
             val errorBody = try {
                 resp.body()?.bytes() ?: ByteArray(0)
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                DiagLog.w("HTTP", "读取 HTTP $responseCode 错误响应体失败", e)
                 ByteArray(0)
             }
             closeQuietly()
@@ -135,6 +138,7 @@ class OkHttp3DataSource(
             try {
                 skipFully(bytesToSkip)
             } catch (e: IOException) {
+                DiagLog.e("HTTP", "跳过响应字节失败 (bytesToSkip=$bytesToSkip)", e)
                 closeQuietly()
                 throw HttpDataSource.HttpDataSourceException.createForIOException(
                     e,
@@ -175,6 +179,7 @@ class OkHttp3DataSource(
                 read
             }
         } catch (e: IOException) {
+            DiagLog.e("HTTP", "读取媒体流异常: ${dataSpec?.uri}", e)
             throw HttpDataSource.HttpDataSourceException.createForIOException(
                 e,
                 checkNotNull(dataSpec),
@@ -254,9 +259,17 @@ class OkHttp3DataSource(
     }
 
     private fun closeQuietly() {
-        try { responseByteStream?.close() } catch (_: Throwable) {}
+        try {
+            responseByteStream?.close()
+        } catch (t: Throwable) {
+            DiagLog.w("HTTP", "关闭媒体流 InputStream 异常", t)
+        }
         responseByteStream = null
-        try { response?.close() } catch (_: Throwable) {}
+        try {
+            response?.close()
+        } catch (t: Throwable) {
+            DiagLog.w("HTTP", "关闭 OkHttp Response 异常", t)
+        }
         response = null
     }
 }

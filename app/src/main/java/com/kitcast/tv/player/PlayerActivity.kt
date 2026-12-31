@@ -363,7 +363,7 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
         setIntent(intent)
         val item = itemFromIntent(intent) ?: return
         cancelAutoNextCountdown()
-        startPlayback(item, activeEngine)
+        startPlayback(item, AppPrefs.playerEngine)
     }
 
     override fun onResume() {
@@ -442,7 +442,11 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
                         pendingNativeStart = false
                         currentItem?.let { startMediaPlayer(it, holder) }
                     } else {
-                        try { mediaPlayer?.setDisplay(holder) } catch (_: Throwable) {}
+                        try {
+                            mediaPlayer?.setDisplay(holder)
+                        } catch (t: Throwable) {
+                            DiagLog.w("Player", "原生播放器绑定 Surface 失败", t)
+                        }
                     }
                 }
             }
@@ -453,7 +457,11 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
 
             override fun surfaceDestroyed(holder: SurfaceHolder) {
                 surfaceReady = false
-                try { mediaPlayer?.setDisplay(null) } catch (_: Throwable) {}
+                try {
+                    mediaPlayer?.setDisplay(null)
+                } catch (t: Throwable) {
+                    DiagLog.w("Player", "原生播放器解绑 Surface 失败", t)
+                }
             }
         })
     }
@@ -926,7 +934,7 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
                     .build()
                 sources.add(subFactory.createMediaSource(cfg, C.TIME_UNSET))
             } catch (t: Throwable) {
-                DiagLog.w("Player", "挂载外挂字幕失败 (${sub.url.take(80)}): ${t.message}")
+                DiagLog.w("Player", "挂载外挂字幕失败 (${sub.url.take(80)})", t)
             }
         }
         return if (sources.size > 1) MergingMediaSource(*sources.toTypedArray()) else mainSource
@@ -956,7 +964,11 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
                 autoReconnectAttempts = 0
                 loadingContainer.visibility = View.GONE
                 if (resumePositionMs > 0L) {
-                    try { preparedMp.seekTo(resumePositionMs.toInt()) } catch (_: Throwable) {}
+                    try {
+                        preparedMp.seekTo(resumePositionMs.toInt())
+                    } catch (t: Throwable) {
+                        DiagLog.w("Player", "原生播放器续播 Seek 失败 (pos=$resumePositionMs)", t)
+                    }
                     resumePositionMs = 0L
                 }
                 preparedMp.start()
@@ -1003,6 +1015,7 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
                 }
                 val msg = "系统原生播放器错误 (what=$what, extra=$extra)。老电视硬解可能不支持此编码或 HTTPS 证书。"
                 DiagLog.e("Player", msg)
+                releaseAllPlayers()
                 DlnaController.updatePlaybackState(PlaybackState.STOPPED, msg)
                 showError(msg, extractHost(item.url))
                 true
@@ -1067,14 +1080,18 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
         try {
             exoPlayerView.player = null
             exoPlayer?.release()
-        } catch (_: Throwable) {}
+        } catch (t: Throwable) {
+            DiagLog.w("Player", "释放 ExoPlayer 异常", t)
+        }
         exoPlayer = null
         exoTrackSelector = null
 
         try {
             mediaPlayer?.reset()
             mediaPlayer?.release()
-        } catch (_: Throwable) {}
+        } catch (t: Throwable) {
+            DiagLog.w("Player", "释放原生 MediaPlayer 异常", t)
+        }
         mediaPlayer = null
     }
 
@@ -1143,7 +1160,8 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
             }
             val tracks = try {
                 mp.trackInfo
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                DiagLog.w("Player", "读取原生播放器音轨列表失败", t)
                 emptyArray()
             }
             val indices = ArrayList<Int>()
@@ -1178,6 +1196,7 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
                         nativeSelectedAudioIndex = trackIdx
                         Toast.makeText(this, "已切换音轨: ${labels[which]}", Toast.LENGTH_SHORT).show()
                     } catch (t: Throwable) {
+                        DiagLog.e("Player", "原生播放器切换音轨失败 (idx=$trackIdx)", t)
                         Toast.makeText(this, "切换音轨失败: ${t.message}", Toast.LENGTH_SHORT).show()
                     }
                     dialog.dismiss()
@@ -1262,7 +1281,8 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
             }
             val tracks = try {
                 mp.trackInfo
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                DiagLog.w("Player", "读取原生播放器字幕列表失败", t)
                 emptyArray()
             }
             val indices = ArrayList<Int>()
@@ -1307,6 +1327,7 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
                             Toast.makeText(this, "已切换字幕: ${labels[which]}", Toast.LENGTH_SHORT).show()
                         }
                     } catch (t: Throwable) {
+                        DiagLog.e("Player", "原生播放器切换字幕失败 (idx=$trackIdx)", t)
                         Toast.makeText(this, "切换字幕失败: ${t.message}", Toast.LENGTH_SHORT).show()
                     }
                     dialog.dismiss()
@@ -1342,7 +1363,8 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
             } else {
                 if (nativePrepared) (mediaPlayer?.currentPosition ?: 0).toLong() else 0L
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            DiagLog.w("Player", "读取当前播放进度异常", t)
             0L
         }
     }
@@ -1355,7 +1377,8 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
             } else {
                 if (nativePrepared) (mediaPlayer?.duration ?: 0).toLong().coerceAtLeast(0L) else 0L
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            DiagLog.w("Player", "读取视频总时长异常", t)
             0L
         }
     }
@@ -1367,7 +1390,8 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
             } else {
                 nativePrepared && mediaPlayer?.isPlaying == true
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            DiagLog.w("Player", "读取播放状态异常", t)
             false
         }
     }
@@ -1475,7 +1499,8 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
                 loadingContainer.visibility = View.GONE
                 btnPlayPause.text = "暂停"
                 DlnaController.updatePlaybackState(PlaybackState.PLAYING)
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                DiagLog.w("Player", "单集循环 Seek 重播失败，改为重新加载", t)
                 currentItem?.let { startPlayback(it, activeEngine) }
             }
             return
@@ -1619,7 +1644,7 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
     override fun onPlayMedia(item: MediaItem) {
         cancelAutoNextCountdown()
         resumePositionMs = 0L
-        startPlayback(item, activeEngine)
+        startPlayback(item, AppPrefs.playerEngine)
     }
 
     override fun onResumePlayback() {
@@ -1636,7 +1661,9 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
             }
             btnPlayPause.text = "暂停"
             DlnaController.updatePlaybackState(PlaybackState.PLAYING)
-        } catch (_: Throwable) {}
+        } catch (t: Throwable) {
+            DiagLog.e("Player", "恢复播放失败", t)
+        }
     }
 
     override fun onPausePlayback() {
@@ -1648,7 +1675,9 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
             }
             btnPlayPause.text = "播放"
             DlnaController.updatePlaybackState(PlaybackState.PAUSED_PLAYBACK)
-        } catch (_: Throwable) {}
+        } catch (t: Throwable) {
+            DiagLog.e("Player", "暂停播放失败", t)
+        }
     }
 
     override fun onStopPlayback() {
@@ -1666,7 +1695,9 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
             } else if (nativePrepared) {
                 mediaPlayer?.seekTo(positionMs.toInt())
             }
-        } catch (_: Throwable) {}
+        } catch (t: Throwable) {
+            DiagLog.e("Player", "Seek 失败 (pos=$positionMs)", t)
+        }
     }
 
     private fun isSslError(error: Throwable): Boolean {
@@ -1700,7 +1731,8 @@ class PlayerActivity : AppCompatActivity(), DlnaController.PlayerCallback {
     private fun extractHost(url: String): String {
         return try {
             Uri.parse(url).host ?: ""
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            DiagLog.w("Player", "解析视频 URL 主机名失败: ${url.take(100)}", t)
             ""
         }
     }

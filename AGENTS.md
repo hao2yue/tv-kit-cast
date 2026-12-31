@@ -32,6 +32,11 @@
 - **电视小屏/高 DPI 布局**：全页面以 `360dp` 逻辑高度为底线设计（外层包裹 `ScrollView(fillViewport="true")`，弹性区域用 `wrap_content` + `weight`）。
 - **文案**：保持通用 Android 4.4+ 电视表述，使用中性设备默认名。
 
+## 异常与日志规范（禁止吞异常）
+
+- **全量记录运行期异常**：所有业务与系统交互的 `catch` 块必须通过 `DiagLog.e(...)` 或 `DiagLog.w(..., t)` 记录异常类型、上下文与堆栈信息，禁止空的 `catch (_: Throwable) {}` 静默吞异常。
+- **仅允许的极少数例外**：`DiagLog` 内部为兼容 JVM 单元测试屏蔽 `android.util.Log` 未 mock 报错，以及轮询型 `SocketTimeoutException`（正常超时唤醒，非异常）。
+
 ## 参考文档入口
 
 - **变更记录** — 修改需求、修 Bug、发版前必读并先写：`docs/changelog.md`

@@ -1,5 +1,6 @@
 package com.kitcast.tv
 
+import android.util.Log
 import androidx.multidex.MultiDexApplication
 import com.kitcast.tv.config.AppPrefs
 import com.kitcast.tv.diag.DiagLog
@@ -24,8 +25,8 @@ class KitCastApp : MultiDexApplication() {
                 val summary = "[$ts] Thread=${thread.name}\n${sw.toString().take(3000)}"
                 AppPrefs.saveLastCrash(summary)
                 DiagLog.e("Crash", summary)
-            } catch (_: Throwable) {
-                // Never mask original exception
+            } catch (t: Throwable) {
+                Log.e("KitCast/Crash", "保存崩溃记录失败", t)
             }
             defaultHandler?.uncaughtException(thread, throwable)
         }

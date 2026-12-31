@@ -216,9 +216,17 @@ class DlnaService : Service() {
     }
 
     private fun stopServersSync() {
-        try { ssdpServer?.stop() } catch (_: Throwable) {}
+        try {
+            ssdpServer?.stop()
+        } catch (t: Throwable) {
+            DiagLog.w("Service", "停止 SSDP 服务异常", t)
+        }
         ssdpServer = null
-        try { httpServer?.stop() } catch (_: Throwable) {}
+        try {
+            httpServer?.stop()
+        } catch (t: Throwable) {
+            DiagLog.w("Service", "停止 HTTP 服务异常", t)
+        }
         httpServer = null
         DlnaController.attachHttpServer(null)
         boundIp = ""
@@ -239,7 +247,8 @@ class DlnaService : Service() {
             for (listener in listeners) {
                 try {
                     listener.onStatusChanged(status)
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    DiagLog.w("Service", "通知状态监听异常", t)
                 }
             }
         }
@@ -263,18 +272,22 @@ class DlnaService : Service() {
                 acquire()
             }
         } catch (t: Throwable) {
-            DiagLog.w("Service", "获取 MulticastLock/WifiLock 异常: ${t.message}")
+            DiagLog.w("Service", "获取 MulticastLock/WifiLock 异常", t)
         }
     }
 
     private fun releaseNetworkLocks() {
         try {
             if (multicastLock?.isHeld == true) multicastLock?.release()
-        } catch (_: Throwable) {}
+        } catch (t: Throwable) {
+            DiagLog.w("Service", "释放 MulticastLock 异常", t)
+        }
         multicastLock = null
         try {
             if (wifiLock?.isHeld == true) wifiLock?.release()
-        } catch (_: Throwable) {}
+        } catch (t: Throwable) {
+            DiagLog.w("Service", "释放 WifiLock 异常", t)
+        }
         wifiLock = null
     }
 
@@ -291,14 +304,18 @@ class DlnaService : Service() {
         try {
             registerReceiver(receiver, IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION))
         } catch (t: Throwable) {
-            DiagLog.w("Service", "注册网络监听失败: ${t.message}")
+            DiagLog.w("Service", "注册网络监听失败", t)
         }
     }
 
     private fun unregisterConnectivityWatcher() {
         val r = connectivityReceiver ?: return
         connectivityReceiver = null
-        try { unregisterReceiver(r) } catch (_: Throwable) {}
+        try {
+            unregisterReceiver(r)
+        } catch (t: Throwable) {
+            DiagLog.w("Service", "注销网络监听异常", t)
+        }
     }
 
     private fun createNotificationChannel() {
@@ -336,7 +353,7 @@ class DlnaService : Service() {
         try {
             startForeground(NOTIFICATION_ID, buildNotification(text))
         } catch (t: Throwable) {
-            DiagLog.w("Service", "startForeground 失败: ${t.message}")
+            DiagLog.w("Service", "startForeground 失败", t)
         }
     }
 
@@ -344,7 +361,8 @@ class DlnaService : Service() {
         try {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.notify(NOTIFICATION_ID, buildNotification(text))
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            DiagLog.w("Service", "更新前台通知失败", t)
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.kitcast.tv.dlna
 
+import com.kitcast.tv.diag.DiagLog
+
 object UpnpXml {
     const val DEVICE_TYPE = "urn:schemas-upnp-org:device:MediaRenderer:1"
     const val AV_TRANSPORT_TYPE = "urn:schemas-upnp-org:service:AVTransport:1"
@@ -235,7 +237,8 @@ object UpnpXml {
                 1 -> parts[0].toLong().coerceAtLeast(0L) * 1000L
                 else -> 0L
             }
-        } catch (_: NumberFormatException) {
+        } catch (e: NumberFormatException) {
+            DiagLog.w("UPnP", "解析时间格式失败: $timeStr", e)
             0L
         }
     }

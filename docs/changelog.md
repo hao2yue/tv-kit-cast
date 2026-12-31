@@ -21,10 +21,25 @@
 ## v1.1.0（2026-12-31）
 
 ### 2026-12-31 | [发布] 升级版本号至 1.1.0
-- **问题/动机**：发布包含投屏音轨/字幕切换（含 DIDL-Lite 外挂字幕）、断流自动重连与 GENA 状态同步、解码兼容/软解/三档画面比例及 Android 4.4 纯 Java 现代 TLS 1.2/1.3 支持的功能版本。
+- **问题/动机**：发布包含投屏音轨/字幕切换（含 DIDL-Lite 外挂字幕）、断流自动重连与 GENA 状态同步、解码兼容/软解/三档画面比例、Android 4.4 纯 Java 现代 TLS 1.2/1.3 支持、全量运行期异常日志规范化及 B站实测修复的功能版本。
 - **方案**：`versionCode` 升至 `3`，`versionName` 升至 `"1.1.0"`，归档 `docs/changelog.md` 与 `docs/development-log.md`，打标 `v1.1.0` 触发 GitHub Release 自动发布。
 - **涉及文件**：`app/build.gradle.kts`、`docs/changelog.md`、`docs/development-log.md`、`docs/architecture.md`。
 - **验证**：`.\gradlew.bat testDebugUnitTest assembleRelease` 与 `extract_release_notes.py v1.1.0` 全部通过；标签 `v1.1.0` 已推送至 `origin`。
+
+### 2026-12-31 | [缺陷] 修复切新投屏沿用上次降级内核及原生播放器报错后循环触发 `-38`
+- **问题/动机**：B站投屏实测日志显示，上一次播放切过原生播放器后，新投屏仍沿用 `MEDIAPLAYER`；且原生 `MediaPlayer` 报错后未释放实例，导致进度定时器反复触发 `error (-38, 0)` 刷屏。
+- **方案**：`PlayerActivity.onPlayMedia()` 与 `onNewIntent()` 重置为 `AppPrefs.playerEngine`；`MediaPlayer.setOnErrorListener` 报错后立即调用 `releaseAllPlayers()` 避免状态 `-38` 循环报错。
+- **涉及文件**：`app/src/main/java/com/kitcast/tv/player/PlayerActivity.kt`。
+- **验证**：`.\gradlew.bat testDebugUnitTest` 全部通过。
+
+### 2026-12-31 | [优化] 禁止静默吞异常，全量记录运行期错误日志
+- **问题/动机**：代码库中多处 `catch (_: Throwable) {}` 在运行期静默吞掉异常，导致线上/电视实测排障困难。
+- **方案**：
+  - 在 `AGENTS.md` 新增「异常与日志规范（禁止吞异常）」硬性规则。
+  - 为 `DiagLog.w` 增加 `tr: Throwable? = null` 参数以记录完整异常信息与堆栈。
+  - 全面排查并改造 `KitCastApp`、`DiagLog`、`DlnaController`、`DlnaHttpServer`、`SsdpServer`、`UpnpXml`、`NetworkUtils`、`Tls12Compat`、`OkHttp3DataSource`、`PlayerActivity`、`DlnaService`、`DiagnosticsActivity` 中所有静默 `catch` 块，统一输出带上下文的 `DiagLog.w` / `DiagLog.e`。
+- **涉及文件**：`AGENTS.md`、`docs/changelog.md` 及上述 12 个源码文件。
+- **验证**：`.\gradlew.bat testDebugUnitTest` 全部通过；全局正则排查确认业务代码零 `catch (_: Throwable)` 静默吞异常。
 
 ### 2026-12-31 | [文档] 明确 `X.Y.Z` 版本号演进规则
 - **问题/动机**：统一后续发版的版本号递增标准，避免架构变更、功能新增与缺陷修复的版本号口径不一致。

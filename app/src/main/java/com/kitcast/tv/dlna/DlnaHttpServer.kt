@@ -90,6 +90,7 @@ class DlnaHttpServer(private val handler: DlnaActionHandler) {
                 DiagLog.i("HTTP", "DLNA HTTP 服务已启动: http://$advertisedIp:$boundPort/device.xml")
                 return boundPort
             } catch (t: Throwable) {
+                DiagLog.w("HTTP", "绑定端口 $portToTry 失败，尝试下一端口", t)
                 lastError = t
             }
         }
@@ -103,12 +104,14 @@ class DlnaHttpServer(private val handler: DlnaActionHandler) {
         subscriptions.clear()
         try {
             serverSocket?.close()
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            DiagLog.w("HTTP", "关闭 ServerSocket 异常", t)
         }
         serverSocket = null
         try {
             pool?.shutdownNow()
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            DiagLog.w("HTTP", "关闭 HTTP 线程池异常", t)
         }
         pool = null
         acceptThread = null
@@ -182,10 +185,14 @@ class DlnaHttpServer(private val handler: DlnaActionHandler) {
             if (statusLine.contains(" 412 ")) {
                 subscriptions.remove(sub.sid)
             }
-        } catch (_: Throwable) {
-            // Best-effort event delivery; ignore offline controllers
+        } catch (t: Throwable) {
+            DiagLog.w("HTTP", "发送 GENA NOTIFY 失败 (${sub.callbackUrl})", t)
         } finally {
-            try { socket?.close() } catch (_: Throwable) {}
+            try {
+                socket?.close()
+            } catch (t: Throwable) {
+                DiagLog.w("HTTP", "关闭 GENA Socket 异常", t)
+            }
         }
     }
 
@@ -195,8 +202,9 @@ class DlnaHttpServer(private val handler: DlnaActionHandler) {
                 val client = ss.accept()
                 client.soTimeout = 10_000
                 pool?.submit { handleClient(client) }
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
                 if (!running.get()) break
+                DiagLog.w("HTTP", "接受 HTTP 连接异常", t)
             }
         }
     }
@@ -209,8 +217,8 @@ class DlnaHttpServer(private val handler: DlnaActionHandler) {
                 val out = s.getOutputStream()
                 routeRequest(req, out)
                 out.flush()
-            } catch (_: Throwable) {
-                // Ignore client disconnects
+            } catch (t: Throwable) {
+                DiagLog.w("HTTP", "处理客户端请求异常 (${s.remoteSocketAddress})", t)
             }
         }
     }

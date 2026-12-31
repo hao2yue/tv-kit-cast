@@ -255,7 +255,8 @@ object DlnaController : DlnaActionHandler {
             val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
             val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
             ((cur * 100.0) / max).roundToInt().coerceIn(0, 100)
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            DiagLog.w("DLNA", "读取系统音量失败", t)
             snapshot.volume
         }
     }
@@ -270,7 +271,7 @@ object DlnaController : DlnaActionHandler {
                 val target = ((clamped / 100.0) * max).roundToInt().coerceIn(0, max)
                 am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
             } catch (t: Throwable) {
-                DiagLog.w("DLNA", "调节音量失败: ${t.message}")
+                DiagLog.w("DLNA", "调节音量失败", t)
             }
         }
         synchronized(lock) { snapshot = snapshot.copy(volume = clamped) }
@@ -288,7 +289,7 @@ object DlnaController : DlnaActionHandler {
                 @Suppress("DEPRECATION")
                 am.setStreamMute(AudioManager.STREAM_MUSIC, muted)
             } catch (t: Throwable) {
-                DiagLog.w("DLNA", "静音切换失败: ${t.message}")
+                DiagLog.w("DLNA", "静音切换失败", t)
             }
         }
         synchronized(lock) { snapshot = snapshot.copy(muted = muted) }
@@ -366,7 +367,8 @@ object DlnaController : DlnaActionHandler {
         return try {
             val segment = url.substringBefore("?").substringAfterLast("/").trim()
             if (segment.isNotEmpty() && segment.length <= 60) segment else "投屏视频"
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            DiagLog.w("DLNA", "解析兜底标题失败", t)
             "投屏视频"
         }
     }

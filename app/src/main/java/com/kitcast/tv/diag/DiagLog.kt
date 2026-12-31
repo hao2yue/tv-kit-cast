@@ -54,9 +54,12 @@ object DiagLog {
         safeAndroidLog { Log.i("KitCast/$tag", message) }
     }
 
-    fun w(tag: String, message: String) {
-        record('W', tag, message)
-        safeAndroidLog { Log.w("KitCast/$tag", message) }
+    fun w(tag: String, message: String, tr: Throwable? = null) {
+        val full = if (tr != null) "$message (${tr.javaClass.simpleName}: ${tr.message})" else message
+        record('W', tag, full)
+        safeAndroidLog {
+            if (tr != null) Log.w("KitCast/$tag", full, tr) else Log.w("KitCast/$tag", full)
+        }
     }
 
     fun e(tag: String, message: String, tr: Throwable? = null) {
@@ -77,7 +80,8 @@ object DiagLog {
     private fun record(level: Char, tag: String, message: String) {
         val ts = try {
             timeFormat.get()?.format(Date()) ?: ""
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            safeAndroidLog { Log.w("KitCast/Diag", "格式化日志时间失败", t) }
             ""
         }
         val entry = Entry(ts, level, tag, message)
@@ -90,7 +94,8 @@ object DiagLog {
         for (l in listeners) {
             try {
                 l.onLogUpdated()
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                safeAndroidLog { Log.w("KitCast/Diag", "通知日志监听失败", t) }
             }
         }
     }
@@ -117,7 +122,8 @@ object DiagLog {
         for (l in listeners) {
             try {
                 l.onLogUpdated()
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                safeAndroidLog { Log.w("KitCast/Diag", "清空日志通知监听失败", t) }
             }
         }
     }
@@ -145,6 +151,7 @@ object DiagLog {
                 append("\nH.265/HEVC: ").append(if (hevc.isEmpty()) "不支持" else hevc.joinToString(", "))
             }
         } catch (t: Throwable) {
+            w("Diag", "解码器探测失败", t)
             "解码器探测失败: ${t.message}"
         }
     }
@@ -199,7 +206,8 @@ object DiagLog {
         try {
             val dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
             if (dl != null) candidates.add(File(dl, "kitcast-diag-$stamp.txt"))
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            w("Diag", "获取公共下载目录失败", t)
         }
         context.getExternalFilesDir(null)?.let {
             candidates.add(File(it, "kitcast-diag-$stamp.txt"))
@@ -214,6 +222,7 @@ object DiagLog {
                 i("Diag", "已导出诊断日志: ${file.absolutePath}")
                 return file.absolutePath
             } catch (t: Throwable) {
+                w("Diag", "写入诊断日志到 ${file.absolutePath} 失败", t)
                 lastEx = t
             }
         }

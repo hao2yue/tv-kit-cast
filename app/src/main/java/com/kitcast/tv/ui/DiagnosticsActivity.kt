@@ -43,6 +43,7 @@ class DiagnosticsActivity : AppCompatActivity(), DiagLog.Listener {
                 val path = DiagLog.exportLogToStorage(this)
                 Toast.makeText(this, "已导出至:\n$path", Toast.LENGTH_LONG).show()
             } catch (t: Throwable) {
+                DiagLog.e("Diag", "导出诊断日志失败", t)
                 Toast.makeText(this, "导出失败: ${t.message}", Toast.LENGTH_LONG).show()
             }
         }

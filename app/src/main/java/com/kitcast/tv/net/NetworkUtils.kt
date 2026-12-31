@@ -1,5 +1,6 @@
 package com.kitcast.tv.net
 
+import com.kitcast.tv.diag.DiagLog
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.util.Collections
@@ -23,7 +24,8 @@ object NetworkUtils {
                 val isWlan = name.startsWith("wlan") || name.startsWith("wl")
                 val mac = try {
                     nif.hardwareAddress?.joinToString(":") { "%02X".format(it) } ?: ""
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    DiagLog.w("Net", "读取网卡 ${nif.name} MAC 地址失败", t)
                     ""
                 }
                 for (addr in Collections.list(nif.inetAddresses)) {
@@ -42,7 +44,8 @@ object NetworkUtils {
                 }
             }
             candidates.maxByOrNull { it.first }?.second
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            DiagLog.e("Net", "枚举活动网卡失败", t)
             null
         }
     }
@@ -59,7 +62,8 @@ object NetworkUtils {
                 }
             }
             out.joinToString(", ")
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            DiagLog.w("Net", "读取网卡列表失败", t)
             ""
         }
     }
